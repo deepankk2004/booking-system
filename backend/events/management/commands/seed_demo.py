@@ -13,33 +13,41 @@ User = get_user_model()
 class Command(BaseCommand):
     help = "Seed demo admin, standard user, and upcoming events for local evaluation."
 
-    def handle(self, *args, **options):
-        admin_user, created_admin = User.objects.get_or_create(
-            username="admin",
-            defaults={
-                "email": "admin@eventpulse.local",
-                "first_name": "Event",
-                "last_name": "Admin",
-                "is_staff": True,
-                "is_superuser": True,
-            },
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--events-only",
+            action="store_true",
+            help="Seed upcoming events without creating demo user accounts.",
         )
-        if created_admin:
-            admin_user.set_password("Admin123!")
-            admin_user.save()
 
-        demo_user, created_demo = User.objects.get_or_create(
-            username="demo",
-            defaults={
-                "email": "demo@eventpulse.local",
-                "first_name": "Demo",
-                "last_name": "Attendee",
-                "is_staff": False,
-            },
-        )
-        if created_demo:
-            demo_user.set_password("DemoUser123!")
-            demo_user.save()
+    def handle(self, *args, **options):
+        if not options["events_only"]:
+            admin_user, created_admin = User.objects.get_or_create(
+                username="admin",
+                defaults={
+                    "email": "admin@eventpulse.local",
+                    "first_name": "Event",
+                    "last_name": "Admin",
+                    "is_staff": True,
+                    "is_superuser": True,
+                },
+            )
+            if created_admin:
+                admin_user.set_password("Admin123!")
+                admin_user.save()
+
+            demo_user, created_demo = User.objects.get_or_create(
+                username="demo",
+                defaults={
+                    "email": "demo@eventpulse.local",
+                    "first_name": "Demo",
+                    "last_name": "Attendee",
+                    "is_staff": False,
+                },
+            )
+            if created_demo:
+                demo_user.set_password("DemoUser123!")
+                demo_user.save()
 
         now = timezone.now()
         sample_events = [
@@ -107,8 +115,10 @@ class Command(BaseCommand):
             if created:
                 created_count += 1
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Seed complete. Admin: admin/Admin123! | User: demo/DemoUser123! | New events: {created_count}"
+        message = f"Seed complete. New events: {created_count}"
+        if not options["events_only"]:
+            message = (
+                "Seed complete. Admin: admin/Admin123! | User: demo/DemoUser123! "
+                f"| New events: {created_count}"
             )
-        )
+        self.stdout.write(self.style.SUCCESS(message))

@@ -17,14 +17,20 @@ def parse_positive_whole_number(raw_value, field_name: str) -> int:
     return raw_value
 
 
+def _get_locked_event(event_id: int) -> Event:
+    """Fetch and row-lock an Event inside an active transaction."""
+    event = Event.objects.select_for_update().filter(pk=event_id).first()
+    if event is None:
+        raise NotFound("Event not found.")
+    return event
+
+
 def book_tickets(*, user, event_id: int, raw_tickets) -> Booking:
     """Atomically reserve tickets for an upcoming event and snapshot the total price."""
     tickets = parse_positive_whole_number(raw_tickets, "tickets")
 
     with transaction.atomic():
-        event = Event.objects.select_for_update().filter(pk=event_id).first()
-        if event is None:
-            raise NotFound("Event not found.")
+        event = _get_locked_event(event_id)
 
         if event.date_time <= timezone.now():
             raise ValidationError(
@@ -54,10 +60,7 @@ def add_event_seats(*, event_id: int, raw_seats) -> Event:
     seats = parse_positive_whole_number(raw_seats, "seats")
 
     with transaction.atomic():
-        event = Event.objects.select_for_update().filter(pk=event_id).first()
-        if event is None:
-            raise NotFound("Event not found.")
-
+        event = _get_locked_event(event_id)
         event.seats_available += seats
         event.save(update_fields=["seats_available", "updated_at"])
         return event
